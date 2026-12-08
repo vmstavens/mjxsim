@@ -1,3 +1,10 @@
+"""Procedural MuJoCo models shared by simulation environments.
+
+The root-level ``mjxsim.cable`` and ``mjxsim.pipe`` exports use these
+contact defaults. The legacy ``mjxsim.models`` wrappers preserve their own
+historical defaults while delegating to the same implementations.
+"""
+
 from typing import Optional, Union
 
 import mujoco as mj
@@ -15,6 +22,10 @@ def pipe(
     rgba: list[float] = [0.2, 0.2, 0.2, 1],
     solref: list[float] = [0.0001, 3],
 ) -> mj.MjSpec:
+    """Build a segmented pipe with entry and exit sites.
+
+    ``length`` is the half-length along the pipe axis, as in MuJoCo geom sizes.
+    """
     if inner_radius >= outer_radius:
         raise ValueError(
             f"pipe requires inner_radius < outer_radius, got {inner_radius} >= {outer_radius}"
@@ -92,6 +103,45 @@ def cable(
     rgba: Union[str, list[float]] = "0.2 0.2 0.2 1",
     initial: str = "free",
 ) -> mj.MjSpec:
+    """Build a segmented cable with the standard mjxsim contact settings.
+
+    ``model_name``, ``curve``, and ``vmax`` remain accepted for compatibility;
+    the generated cable is straight along its local +Y axis. ``count`` is the
+    number of segments, or a legacy MuJoCo count string.
+    """
+    return _cable(
+        model_name=model_name,
+        prefix=prefix,
+        curve=curve,
+        count=count,
+        twist=twist,
+        bend=bend,
+        vmax=vmax,
+        size=size,
+        segment_size=segment_size,
+        mass=mass,
+        rgba=rgba,
+        initial=initial,
+        contact_solref=(0.00001, 3.0),
+    )
+
+
+def _cable(
+    *,
+    model_name: str = "cable",
+    prefix: str = "cable:",
+    curve: str = "0 s 0",
+    count: Union[str, int] = "10 1 1",
+    twist: float = 60000.0,
+    bend: float = 10000000.0,
+    vmax: float = 0,
+    size: Union[str, float, int] = 1,
+    segment_size: float = 0.002,
+    mass: float = 0.00035,
+    rgba: Union[str, list[float]] = "0.2 0.2 0.2 1",
+    initial: str = "free",
+    contact_solref: tuple[float, float],
+) -> mj.MjSpec:
 
     def _parse_float_list(value: Optional[str]) -> list[float]:
         if not value:
@@ -103,7 +153,7 @@ def cable(
     damping = 1e-2
     armature = 0.001
     friction = [0.3, 0.3, 0.3]
-    solref = [0.00001, 3.0]
+    solref = contact_solref
     condim = 4
     geom_type = "capsule"
     add_freejoint = initial == "free"

@@ -157,10 +157,19 @@ def iter_sequence_batches(
     batch_size: int,
     shuffle_seed: int | None = None,
 ):
-    """Yield fixed-size slices of sequence starts, including the final partial batch."""
-    indices = np.arange(len(starts), dtype=np.int64)
-    if shuffle_seed is not None:
-        indices = np.random.default_rng(shuffle_seed).permutation(indices)
+    """Yield batches of starts, including the final partial batch.
+
+    Sequential batches are views into ``starts``; shuffled batches use a
+    deterministic permutation and therefore allocate indexed arrays.
+    """
+    if batch_size < 1:
+        raise ValueError("batch_size must be positive")
+    if shuffle_seed is None:
+        for offset in range(0, len(starts), batch_size):
+            yield starts[offset : offset + batch_size]
+        return
+
+    indices = np.random.default_rng(shuffle_seed).permutation(len(starts))
     for offset in range(0, len(indices), batch_size):
         yield starts[indices[offset : offset + batch_size]]
 

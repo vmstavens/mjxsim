@@ -69,3 +69,11 @@ def test_split_stats_and_batches_are_deterministic(tmp_path):
     batches = list(iter_sequence_batches(starts, batch_size=3, shuffle_seed=5))
     np.testing.assert_array_equal(np.sort(np.concatenate(batches)), starts)
     assert [len(batch) for batch in batches] == [3, 3, 1]
+
+
+def test_unshuffled_batches_are_views_and_preserve_order():
+    starts = np.arange(7)
+    batches = list(iter_sequence_batches(starts, batch_size=3))
+    assert [len(batch) for batch in batches] == [3, 3, 1]
+    np.testing.assert_array_equal(np.concatenate(batches), starts)
+    assert all(np.shares_memory(batch, starts) for batch in batches)

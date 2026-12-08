@@ -10,6 +10,14 @@ readme = "README.md"
 requires-python = ">=3.11,<3.12"
 license = { file = "LICENSE" }
 authors = [{ name = "Victor Melbye Staven" }]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
 dependencies = [
     "absl-py",
     "brax>=0.14.1",
@@ -47,6 +55,10 @@ dependencies = [
     "wandb",
     "zarr",
 ]
+
+[project.urls]
+Homepage = "https://github.com/vmstavens/mjxsim"
+Repository = "https://github.com/vmstavens/mjxsim"
 
 [project.optional-dependencies]
 datasets = [
@@ -119,6 +131,7 @@ stubs = ["pybind11-stubgen>=2.5.5"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["mjxsim"]
+exclude = ["/mjxsim/agents/AGENTS.md"]
 artifacts = ["mjxsim/py.typed"]
 
 [tool.hatch.metadata]
@@ -129,3 +142,9 @@ dev = [
     "pytest>=9.1.1",
     "ruff>=0.15.21",
 ]
+
+[tool.hatch.build.targets.sdist]
+include = ["/mjxsim", "/docs", "/examples", "/tests", "/research", "/README.md", "/LICENSE", "/pyproject.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

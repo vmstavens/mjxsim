@@ -1,123 +1,111 @@
-# mjxsim
+<h1><img src="docs/media/readme-banner.webp" alt="mjxsim — animated wordmark with cable dynamics, PushT and diffusion" width="100%"></h1>
 
-Accelerator-first MuJoCo/Brax utilities, datasets, reinforcement-learning
-agents, and Rapid Motor Adaptation (RMA) components for robot learning.
+Build robot-learning experiments with MuJoCo, MJX, JAX, and PyTorch. **mjxsim**
+brings simulation helpers, imitation and reinforcement learning, and Rapid Motor
+Adaptation together in a reusable Python package.
 
-## Requirements
+- **Simulate:** build segmented cables and pipes, and work with batched MJX state and poses.
+- **Learn from demonstrations:** train state and vision diffusion policies and other supervised models.
+- **Improve policies:** use imitation-bootstrapped reinforcement learning, replay, and trainers.
+- **Adapt:** compose privileged and history encoders for Rapid Motor Adaptation (RMA).
 
-- Python 3.11
-- [`uv`](https://docs.astral.sh/uv/) is recommended
+[Quick start](docs/quickstart/README.md) · [Examples](examples/README.md) · [Documentation](docs/README.md) · [Architecture](docs/architecture.md) · [Development](docs/development/README.md)
 
-The project dependencies do not pin a CUDA release. A normal sync installs the
-portable JAX and PyTorch distributions available for the current platform.
+## Explore in motion
 
-## Installation
+<table width="100%">
+  <tr>
+    <td width="33%"><a href="docs/quickstart/README.md#simulation"><img src="docs/media/cable-dynamics-warm.gif" alt="A segmented MuJoCo cable swings from a moving anchor" width="100%"></a><br><b>Simulate deformable objects</b><br>Build a cable and let physics bring it to life.</td>
+    <td width="33%"><a href="examples/diffusion_policy_state_pushert.py"><img src="docs/media/pusht-success.gif" alt="A scripted pusher aligns a T-shaped block with the target and reaches 98 percent coverage" width="100%"></a><br><b>Learn from demonstrations</b><br>Turn observations and actions into policies.</td>
+    <td width="33%"><a href="docs/architecture.md#sequences-and-actions"><img src="docs/media/diffusion-noising-warm.gif" alt="An illustration of noise being added to an action sequence with a DDPM schedule" width="100%"></a><br><b>Model action sequences</b><br>Explore how diffusion policies learn from noisy actions.</td>
+  </tr>
+</table>
 
-Install from Git:
+The cable and PushT clips show simulated physics with scripted motion. The
+PushT rollout reaches the environment’s success threshold. The third clip
+illustrates the DDPM forward noising process; it is not a trained policy rollout. [Recreate the gallery](examples/render_readme_gallery.py).
+
+## Get started
+
+Requires **Python 3.11**. Install [uv](https://docs.astral.sh/uv/) and add the
+package to a project:
 
 ```bash
 uv add "mjxsim @ git+https://github.com/vmstavens/mjxsim.git"
 ```
 
-For development:
+Or try it from this checkout:
 
 ```bash
 git clone https://github.com/vmstavens/mjxsim.git
 cd mjxsim
-uv sync --dev
+uv sync --locked
+uv run python examples/autoencoder_example.py
 ```
 
-For NVIDIA acceleration, install builds compatible with the machine after the
-initial sync. uv can detect the PyTorch backend from the installed driver:
-
-```bash
-uv pip install --torch-backend=auto torch torchvision
-```
-
-JAX currently requires choosing one of its published CUDA extras explicitly
-(for example, `jax[cuda12]` or `jax[cuda13]`). Consult the JAX installation
-guide for the extra supported by the installed NVIDIA driver. Because these
-commands customize the managed environment, use `uv run --no-sync` afterward;
-a later `uv sync` restores the portable dependencies from `uv.lock`.
-
-## Public API
-
-The package root provides lazy access to commonly used components:
+The example trains an autoencoder on synthetic state observations and writes a
+checkpoint to `runs/`. For a minimal introduction to model building, action
+normalization, and the backend namespaces, see the [quick start](docs/quickstart/README.md).
 
 ```python
-import mjxsim
-
-dataset_cls = mjxsim.PushTStateDataset
-environment_cls = mjxsim.PushTEnv
-```
-
-Stable namespaced imports are also available:
-
-```python
-from mjxsim.agents import (
-    DRLR,
-    DRLRTD3,
-    IBRL,
-    IBRLTD3,
-    AutoencoderAgent,
-    DiffusionPolicy,
-)
-from mjxsim.datasets import PushTStateDataset
+import mjxsim as mx
+from mjxsim.agents.action_normalization import ActionNormalization
 from mjxsim.rma import RmaSpec
-from mjxsim.rma.jax import make_ppo_rma_models
-from mjxsim.rma.torch import make_sac_rma_models
-from mjxsim.trainers.jax import JaxSequentialTrainer, JaxSequentialTrainerCfg
-from mjxsim.utils.datasets import split_dataset
+
+# Build and compile a segmented MuJoCo cable.
+model = mx.cable(count=10, size=0.4, segment_size=0.002).compile()
+
+# Give a policy explicit, task-specific physical action bounds.
+actions = ActionNormalization.from_bounds(
+    low=[-0.02, -0.02], high=[0.02, 0.02], contract_id="planar-delta-v1"
+)
+
+# Describe observations, privileged factors, and history for RMA.
+spec = RmaSpec(observation_dim=12, action_dim=2, factor_dim=3, history_len=32)
 ```
 
-`IBRL` and `DRLR` use SAC; `IBRLTD3` and `DRLRTD3` provide the corresponding
-TD3 implementations. The TD3 agents combine a trainable deterministic policy
-with a frozen imitation policy, mix online and demonstration replay, and use
-twin critics to choose behavior and bootstrap actions.
+## Explore the toolkit
 
-## RMA
+| Area | What is included | Start here |
+| --- | --- | --- |
+| **Simulation** | Cable and pipe models; pose, state, and object helpers for MJX | [Quick start](docs/quickstart/README.md#simulation) |
+| **Imitation** | JAX and Torch state diffusion policies; Torch vision diffusion policy; supervised trainers | [Examples](examples/README.md#imitation-and-representation-learning) |
+| **Reinforcement** | DRLR2 in JAX and Torch; Torch DRLR and IBRL, including TD3 variants | [JAX DRLR2 guide](docs/jax_drlr2.md) · [IBRL guide](docs/ibrl.md) |
+| **Adaptation** | Framework-neutral RMA layouts, encoders, distillation, and deployment in JAX and Torch | [RMA guide](mjxsim/rma/README.md) |
+| **Data** | Episode-safe processed sequences, demonstration and PushT datasets | [Data guide](docs/README.md#data-and-action-contracts) |
 
-`mjxsim.rma` contains the promoted, reusable RMA implementation:
+Use explicit backend imports when choosing an implementation:
 
-- framework-neutral observation/history specifications;
-- Torch modules and SKRL SAC adapters;
-- JAX/Flax modules and SKRL PPO adapters;
-- Phase 2 latent distillation;
-- actor-only deployment helpers.
-
-See [`mjxsim/rma/README.md`](mjxsim/rma/README.md) for the model contract and
-examples.
-
-## JAX trainer
-
-`JaxSequentialTrainer` has two modes:
-
-- `compatibility` uses existing SKRL agent hooks and reports vector steps and
-  environment transitions separately;
-- `compiled` accepts a functional `CompiledTrainingKernel` so rollout and
-  update work can be staged with JAX without changing an existing agent's
-  semantics implicitly.
-
-## Research references
-
-See the [sparse DRLR(DP) + RMA reproduction package](research/drlr_rma_sparse/README.md)
-for the curriculum contract, machine setup, reference configs, transfer tooling,
-and remaining library promotion work.
-
-## Development
-
-```bash
-uv run ruff format --check .
-uv run ruff check .
-uv run pytest
-uv build
+```python
+from mjxsim.agents.jax import DiffusionPolicy as JaxDiffusionPolicy
+from mjxsim.agents.torch import DiffusionPolicy as TorchDiffusionPolicy
 ```
 
-The wheel contains the `mjxsim` package, including agents, datasets,
-environments, trainers, utilities, and both RMA backends. Research experiments
-and project-specific training scripts are intentionally not part of the public
-package.
+The historical `mjxsim.DiffusionPolicy` and `mjxsim.agents.DiffusionPolicy`
+names refer to the Torch implementation. The root namespace resolves exports
+lazily, so importing `mjxsim` alone does not initialize either backend.
+
+## Accelerators
+
+The default dependencies do not select a CUDA release. Choose a JAX CUDA build
+and a PyTorch build compatible with the machine's driver; see the
+[development guide](docs/development/README.md#accelerators) for setup and
+reproducibility notes. JAX compilation and device transfers affect benchmark
+results: warm up compiled functions and synchronize before timing them.
+
+## Project layout
+
+```text
+mjxsim/       Reusable package: agents, datasets, environments, RMA, trainers, utilities
+examples/     Runnable demonstrations and benchmarks
+docs/         Quick start, component guides, and development notes
+research/     Research-specific reference material and reproduction tooling
+tests/        Package and behavior tests
+```
+
+The wheel contains the `mjxsim` package. Research material, examples, and
+tests remain in the repository and source distribution.
 
 ## License
 
-See [`LICENSE`](LICENSE).
+[MIT](LICENSE)
